@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Street Counts — an interactive e-book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,500;0,700;0,800;1,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FFF8EC;
+  --sky-day:#FFE3C2;
+  --sky-dusk:#7B5EA7;
+  --sky-night:#2C3357;
+  --gum:#6B8F5E;
+  --wattle:#F2B234;
+  --terra:#C96F4A;
+  --ink:#3A2E2A;
+  --accent:#E2574C;
+  --band:#FFF3DC;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:'Nunito',sans-serif;color:var(--ink);
+  background:var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+#book{
+  position:relative;
+  width:min(96vw, 152vh);
+  height:min(94vh, 63vw);
+  max-width:1500px;max-height:940px;
+  background:var(--paper);border-radius:18px;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.45);
+}
+@media(max-width:920px){#book{width:100vw;height:100vh;height:100dvh;border-radius:0}}
+
+.page{position:absolute;inset:0;display:none;flex-direction:column}
+.page.active{display:flex;animation:pagein .5s ease}
+@keyframes pagein{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+
+.scene{flex:1 1 62%;position:relative;overflow:hidden;min-height:0}
+.scene svg{width:100%;height:100%;display:block}
+
+.band{
+  flex:0 0 auto;background:var(--band);border-top:4px dashed var(--wattle);
+  padding:14px 84px 44px;text-align:center;position:relative;
+}
+.numword{
+  font-family:'Fredoka',sans-serif;font-weight:700;color:var(--accent);
+  font-size:clamp(1.6rem,3.2vw,3rem);letter-spacing:.06em;display:block;margin-bottom:2px;
+}
+.verse{font-size:clamp(1.02rem,1.7vw,1.65rem);font-weight:700;line-height:1.45;max-width:900px;margin:0 auto}
+.refrain{display:block;margin-top:4px;font-style:italic;font-weight:600;color:var(--gum);font-size:.92em}
+
+.counter{
+  position:absolute;top:12px;left:14px;z-index:5;
+  font-family:'Fredoka',sans-serif;font-weight:600;font-size:clamp(1rem,1.3vw,1.3rem);
+  background:#fff;border:3px solid var(--wattle);border-radius:999px;
+  padding:6px 14px;box-shadow:0 3px 0 rgba(0,0,0,.12);
+  transition:transform .2s;
+}
+.counter.done{background:var(--wattle);animation:cheer .6s ease}
+@keyframes cheer{0%,100%{transform:scale(1)}40%{transform:scale(1.25) rotate(-4deg)}}
+
+.prompt-chip{
+  position:absolute;top:12px;right:14px;z-index:5;cursor:pointer;border:none;
+  font-family:'Fredoka',sans-serif;font-weight:600;font-size:clamp(.95rem,1.2vw,1.2rem);color:#fff;
+  background:var(--gum);border-radius:999px;padding:8px 16px;
+  box-shadow:0 3px 0 rgba(0,0,0,.2);
+}
+.prompt-chip:active{transform:translateY(2px);box-shadow:none}
+.prompt-bubble{
+  position:absolute;top:56px;right:14px;z-index:6;max-width:min(340px,30vw);font-size:1.05rem;
+  background:#fff;border:3px solid var(--gum);border-radius:16px 4px 16px 16px;
+  padding:12px 14px;font-weight:700;font-size:.98rem;display:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);
+}
+.prompt-bubble.show{display:block;animation:pop .3s ease}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* tappable count items */
+.ci{cursor:pointer;transition:transform .15s}
+.ci.found{pointer-events:none}
+.ci.bounce{animation:bounce .5s ease}
+@keyframes bounce{0%{transform:translateY(0)}35%{transform:translateY(-14px) scale(1.08)}70%{transform:translateY(0) scale(.98)}100%{transform:translateY(0)}}
+.badge{
+  font-family:'Fredoka',sans-serif;font-weight:700;
+  opacity:0;transition:opacity .25s;
+}
+.badge.show{opacity:1}
+
+/* navigation */
+.nav{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:8;
+  width:52px;height:52px;border-radius:50%;border:none;cursor:pointer;
+  background:#fff;color:var(--ink);font-size:1.5rem;font-weight:800;
+  box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;
+}
+.nav:active{transform:translateY(calc(-50% + 3px));box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.nav:disabled{opacity:.25;cursor:default}
+#prev{left:12px}#next{right:12px}
+.dots{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:8;
+  display:flex;gap:6px;background:rgba(255,255,255,.75);padding:6px 10px;border-radius:999px;
+}
+.dot{width:9px;height:9px;border-radius:50%;background:#d9c9a8;cursor:pointer}
+.dot.on{background:var(--accent);transform:scale(1.25)}
+.pageno{
+  position:absolute;bottom:10px;right:14px;z-index:8;font-family:'Fredoka',sans-serif;
+  font-weight:600;font-size:.85rem;color:#8a7a64;background:rgba(255,255,255,.7);
+  padding:3px 10px;border-radius:999px;
+}
+
+/* cover + text-heavy pages */
+.centerpage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 70px;position:relative;overflow:hidden}
+.title{font-family:'Fredoka',sans-serif;font-weight:700;font-size:clamp(2.4rem,7vw,4.2rem);color:var(--accent);line-height:1.05;text-shadow:3px 3px 0 var(--wattle)}
+.subtitle{font-weight:800;font-size:clamp(1rem,2.6vw,1.25rem);margin-top:14px}
+.tapstart{margin-top:26px;font-family:'Fredoka',sans-serif;font-weight:600;background:var(--gum);color:#fff;border:none;font-size:1.15rem;padding:14px 30px;border-radius:999px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.2);animation:wiggle 2.5s ease-in-out infinite}
+@keyframes wiggle{0%,100%{transform:rotate(0)}5%{transform:rotate(-3deg)}10%{transform:rotate(3deg)}15%{transform:rotate(0)}}
+.grown{max-width:600px;text-align:left;font-size:1.02rem;line-height:1.6;font-weight:600}
+.grown h3{font-family:'Fredoka',sans-serif;color:var(--terra);margin:14px 0 6px}
+.grown ul{margin-left:20px}
+
+/* cover number row */
+.numrow{display:flex;gap:clamp(6px,1vw,14px);flex-wrap:wrap;justify-content:center;padding:0 20px}
+.numbub{
+  width:clamp(34px,4.2vw,56px);height:clamp(34px,4.2vw,56px);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Fredoka',sans-serif;font-weight:700;color:#fff;
+  font-size:clamp(1rem,1.8vw,1.5rem);
+  box-shadow:0 4px 0 rgba(0,0,0,.18);user-select:none;
+}
+.numbub:active{transform:translateY(3px) !important;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+
+/* ambient animations */
+.sway{transform-origin:top center;animation:sway 3.4s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.wave{transform-origin:left center;animation:wavef 2.6s ease-in-out infinite}
+@keyframes wavef{0%,100%{transform:skewY(0deg)}50%{transform:skewY(-6deg)}}
+.twinkle{animation:tw 2.2s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.25}}
+.bob{animation:bob 2.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.floaty{animation:floaty 5s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.spin-slow{transform-origin:center;animation:spin 24s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.spark{position:absolute;font-size:1.6rem;pointer-events:none;animation:sparkfly 1s ease forwards;z-index:9}
+@keyframes sparkfly{0%{opacity:1;transform:translateY(0) scale(.6)}100%{opacity:0;transform:translateY(-70px) scale(1.4)}}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important;transition:none !important}
+}
+@media(max-width:640px){
+  .band{padding:10px 64px 40px}
+  .nav{width:42px;height:42px;font-size:1.2rem}
+}
+</style>
+</head>
+<body>
+<div id="book">
+
+<!-- ============ PAGE 1 : COVER ============ -->
+<section class="page" data-count="0">
+  <div class="centerpage" id="coverpage" style="padding:0;background:linear-gradient(180deg,#FFC98A 0%,#FFE3C2 48%,#FFEFD8 70%)">
+
+    <!-- top strip: bunting + sun + clouds + cockatoo (anchored to top, never cropped) -->
+    <svg viewBox="0 0 400 62" preserveAspectRatio="none" style="position:absolute;top:0;left:0;width:100%;height:15%" aria-hidden="true">
+      <path d="M0 10 Q100 30 200 10 Q300 30 400 10" stroke="#8a6a4a" stroke-width="2.5" fill="none"/>
+      <g class="sway" style="transform-origin:200px 0px">
+        <polygon points="26,15 40,17 33,34" fill="#E2574C"/>
+        <polygon points="72,21 86,22 79,39" fill="#F2B234"/>
+        <polygon points="118,23 132,23 125,40" fill="#6B8F5E"/>
+        <polygon points="164,19 178,18 171,35" fill="#4a6da8"/>
+        <polygon points="210,13 224,13 217,30" fill="#7B5EA7"/>
+        <polygon points="256,18 270,19 263,36" fill="#E2574C"/>
+        <polygon points="302,22 316,23 309,40" fill="#F2B234"/>
+        <polygon points="348,18 362,17 355,34" fill="#6B8F5E"/>
+      </g>
+    </svg>
+    <svg viewBox="0 0 60 60" style="position:absolute;top:6%;left:3%;width:9%;max-width:88px" aria-hidden="true" class="spin-slow"><circle cx="30" cy="30" r="14" fill="#F2B234"/><g stroke="#F2B234" stroke-width="4" stroke-linecap="round"><line x1="30" y1="4" x2="30" y2="12"/><line x1="30" y1="48" x2="30" y2="56"/><line x1="4" y1="30" x2="12" y2="30"/><line x1="48" y1="30" x2="56" y2="30"/><line x1="11" y1="11" x2="17" y2="17"/><line x1="43" y1="43" x2="49" y2="49"/><line x1="11" y1="49" x2="17" y2="43"/><line x1="43" y1="17" x2="49" y2="11"/></g></svg>
+    <svg viewBox="0 0 80 30" style="position:absolute;top:9%;right:5%;width:12%;max-width:120px" aria-hidden="true" class="floaty">
+      <ellipse cx="30" cy="18" rx="16" ry="9" fill="#fff"/><circle cx="44" cy="13" r="7.5" fill="#fff"/>
+      <path d="M49 8 l9 -7 l-2 10" fill="#F2B234"/><circle cx="46" cy="12" r="1.6" fill="#222"/>
+      <path d="M18 14 q-9 -8 -16 -6" stroke="#eee" stroke-width="4" fill="none" stroke-linecap="round" class="wave"/>
+    </svg>
+    <svg viewBox="0 0 70 22" style="position:absolute;top:17%;left:16%;width:10%" aria-hidden="true" class="floaty" ><ellipse cx="35" cy="11" rx="32" ry="10" fill="#fff" opacity=".85"/></svg>
+
+    <!-- bottom strip: street scene (anchored to bottom, never cropped) -->
+    <svg viewBox="0 0 400 118" preserveAspectRatio="xMidYMax slice" style="position:absolute;bottom:0;left:0;width:100%;height:40%" aria-hidden="true">
+      <rect y="36" width="400" height="82" fill="#A9C892"/>
+      <path d="M-10 118 C 90 88, 140 110, 200 84 C 260 60, 320 82, 410 52" stroke="#D9C9A8" stroke-width="30" fill="none"/>
+      <path d="M-10 118 C 90 88, 140 110, 200 84 C 260 60, 320 82, 410 52" stroke="#bfa77f" stroke-width="2.5" fill="none" stroke-dasharray="8 10"/>
+      <g><rect x="26" y="24" width="62" height="42" rx="3" fill="#C96F4A"/><polygon points="20,26 57,0 94,26" fill="#8F4A33"/><rect x="48" y="40" width="16" height="26" rx="2" fill="#5b3b2a"/></g>
+      <g><rect x="150" y="18" width="66" height="44" rx="3" fill="#EAD9A0"/><polygon points="144,20 183,-8 222,20" fill="#6B8F5E"/><rect x="162" y="28" width="16" height="12" rx="2" fill="#fff" stroke="#bfa77f" stroke-width="2"/><rect x="192" y="28" width="16" height="12" rx="2" fill="#fff" stroke="#bfa77f" stroke-width="2"/></g>
+      <g><rect x="282" y="22" width="60" height="40" rx="3" fill="#9BB7D4"/><polygon points="276,24 312,-2 348,24" fill="#4E6E8E"/><rect x="302" y="38" width="14" height="24" rx="2" fill="#3a4a5e"/></g>
+      <g><rect x="358" y="30" width="42" height="34" rx="3" fill="#d9a0c0"/><polygon points="352,32 379,12 406,32" fill="#a05e84"/></g>
+      <g><rect x="118" y="36" width="9" height="30" rx="4" fill="#9a7050"/><ellipse cx="122" cy="26" rx="26" ry="16" fill="#6B8F5E"/><ellipse cx="106" cy="34" rx="13" ry="8" fill="#7da06c"/></g>
+      <g class="bob"><circle cx="200" cy="82" r="12" fill="#8a5a3b"/><path d="M189 76 Q200 64 211 76" fill="#2e2320"/><rect x="191" y="93" width="18" height="22" rx="7" fill="#E2574C"/><line x1="188" y1="100" x2="176" y2="88" stroke="#8a5a3b" stroke-width="4.5" stroke-linecap="round"/><line x1="212" y1="100" x2="224" y2="106" stroke="#8a5a3b" stroke-width="4.5" stroke-linecap="round"/><circle cx="196" cy="80" r="1.7" fill="#231a17"/><circle cx="204" cy="80" r="1.7" fill="#231a17"/><path d="M196 87 Q200 90 204 87" stroke="#231a17" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>
+    </svg>
+
+    <!-- centred title block -->
+    <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:9%">
+      <div class="numrow" aria-label="Tap the numbers to count">
+        <div class="ci numbub bob" style="background:#E2574C">1</div>
+        <div class="ci numbub bob" style="background:#F2B234;animation-delay:.25s">2</div>
+        <div class="ci numbub bob" style="background:#6B8F5E;animation-delay:.5s">3</div>
+        <div class="ci numbub bob" style="background:#4a6da8;animation-delay:.75s">4</div>
+        <div class="ci numbub bob" style="background:#7B5EA7;animation-delay:1s">5</div>
+        <div class="ci numbub bob" style="background:#E2574C;animation-delay:1.25s">6</div>
+        <div class="ci numbub bob" style="background:#F2B234;animation-delay:1.5s">7</div>
+        <div class="ci numbub bob" style="background:#6B8F5E;animation-delay:1.75s">8</div>
+        <div class="ci numbub bob" style="background:#4a6da8;animation-delay:2s">9</div>
+        <div class="ci numbub bob" style="background:#7B5EA7;animation-delay:2.25s">10</div>
+      </div>
+      <div style="text-align:center;line-height:1">
+        <h1 class="title" style="display:inline-block;transform:rotate(-2deg);font-size:clamp(2.4rem,7.5vw,4.8rem);text-shadow:4px 4px 0 var(--wattle), 8px 8px 0 rgba(201,111,74,.3)">My Street</h1><br>
+        <h1 class="title" style="display:inline-block;transform:rotate(1.5deg);margin-top:4px;color:var(--gum);font-size:clamp(2.4rem,7.5vw,4.8rem);text-shadow:4px 4px 0 #fff">Counts!</h1>
+      </div>
+      <p class="subtitle" style="background:rgba(255,255,255,.9);padding:10px 22px;border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.1);margin:0">A counting story about the place we call home<br>Written by <strong>Dehemi Rathnayake</strong> · Ages 3–5</p>
+      <button class="tapstart" style="margin-top:4px" onclick="go(1)">Open the book ▸</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PAGE 2 : OPENING ============ -->
+<section class="page" data-count="0" data-prompt="What do you think we might see on my street?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE3C2"/>
+    <circle cx="352" cy="40" r="22" fill="#F2B234" class="twinkle"/>
+    <ellipse cx="80" cy="46" rx="34" ry="12" fill="#fff" opacity=".85" class="floaty"/>
+    <ellipse cx="230" cy="30" rx="28" ry="10" fill="#fff" opacity=".8" class="floaty" style="animation-delay:1.2s"/>
+    <rect y="150" width="400" height="70" fill="#A9C892"/>
+    <path d="M170 220 L200 150 L230 220 Z" fill="#D9C9A8"/>
+    <path d="M186 220 L200 158 L214 220" fill="none" stroke="#bfa77f" stroke-width="2" stroke-dasharray="5 7"/>
+    <rect x="30" y="108" width="86" height="46" rx="4" fill="#C96F4A"/><polygon points="24,110 73,82 122,110" fill="#8F4A33"/><rect x="58" y="126" width="22" height="28" rx="2" fill="#5b3b2a"/>
+    <rect x="292" y="112" width="80" height="42" rx="4" fill="#EAD9A0"/><polygon points="286,114 332,88 378,114" fill="#6B8F5E"/><rect x="304" y="122" width="18" height="14" rx="2" fill="#fff" stroke="#bfa77f"/>
+    <g><rect x="140" y="132" width="120" height="6" fill="#8a6a4a"/><rect x="146" y="120" width="5" height="18" fill="#8a6a4a"/><rect x="196" y="120" width="5" height="18" fill="#8a6a4a"/><rect x="248" y="120" width="5" height="18" fill="#8a6a4a"/></g>
+    <g class="bob"><circle cx="200" cy="166" r="12" fill="#8a5a3b"/><path d="M189 160 Q200 148 211 160" fill="#2e2320"/><rect x="191" y="177" width="18" height="24" rx="7" fill="#E2574C"/><line x1="188" y1="184" x2="176" y2="176" stroke="#8a5a3b" stroke-width="4.5" stroke-linecap="round"/><line x1="212" y1="184" x2="222" y2="190" stroke="#8a5a3b" stroke-width="4.5" stroke-linecap="round"/><circle cx="196" cy="164" r="1.6" fill="#231a17"/><circle cx="204" cy="164" r="1.6" fill="#231a17"/><path d="M196 171 Q200 174 204 171" stroke="#231a17" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <p class="verse">Come and walk down my street with me.<br>There's so much to count, so much to see!</p>
+  </div>
+</section>
+
+<!-- ============ PAGE 3 : ONE ============ -->
+<section class="page" data-count="1" data-prompt="How old do you think this big tree is? Who might have seen it grow?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE9CE"/>
+    <rect y="160" width="400" height="60" fill="#A9C892"/>
+    <g class="ci" data-n="1">
+      <rect x="188" y="88" width="26" height="80" rx="8" fill="#9a7050"/>
+      <path d="M196 100 q-30 -8 -44 -30" stroke="#9a7050" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M206 96 q26 -10 38 -34" stroke="#9a7050" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <ellipse cx="200" cy="52" rx="86" ry="42" fill="#6B8F5E"/>
+      <ellipse cx="140" cy="72" rx="40" ry="24" fill="#7da06c"/>
+      <ellipse cx="262" cy="70" rx="42" ry="25" fill="#5d7f51"/>
+      <text class="badge" x="200" y="140" text-anchor="middle" font-size="30" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text>
+    </g>
+    <g class="bob"><ellipse cx="268" cy="38" rx="11" ry="8" fill="#fff"/><circle cx="278" cy="34" r="6" fill="#fff"/><path d="M282 30 l7 -6 l-2 8" fill="#F2B234"/><circle cx="280" cy="33" r="1.3" fill="#222"/><path d="M284 36 l6 2" stroke="#555" stroke-width="1.6"/></g>
+    <g class="bob" style="animation-delay:.6s"><circle cx="330" cy="182" r="9" fill="#8a5a3b"/><rect x="324" y="190" width="12" height="18" rx="5" fill="#E2574C"/><line x1="322" y1="195" x2="312" y2="186" stroke="#8a5a3b" stroke-width="3.5" stroke-linecap="round"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">ONE</span>
+    <p class="verse">One big gum tree, tall and strong,<br>planted here before roads came along.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 4 : TWO ============ -->
+<section class="page" data-count="2" data-prompt="Why do you think Amir's family flies two flags?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE3C2"/>
+    <rect y="162" width="400" height="58" fill="#A9C892"/>
+    <rect x="110" y="86" width="180" height="76" rx="5" fill="#EAD9A0"/>
+    <polygon points="100,88 200,42 300,88" fill="#C96F4A"/>
+    <rect x="182" y="112" width="36" height="50" rx="3" fill="#5b3b2a"/>
+    <rect x="128" y="104" width="30" height="24" rx="2" fill="#fff" stroke="#bfa77f" stroke-width="2"/>
+    <rect x="242" y="104" width="30" height="24" rx="2" fill="#fff" stroke="#bfa77f" stroke-width="2"/>
+    <g class="ci" data-n="1">
+      <rect x="126" y="30" width="4" height="60" fill="#7a5c3e"/>
+      <g class="wave"><rect x="130" y="32" width="44" height="26" rx="2" fill="#26418f"/><circle cx="164" cy="40" r="4" fill="#fff"/><circle cx="140" cy="38" r="2" fill="#fff"/><circle cx="148" cy="46" r="2" fill="#fff"/><circle cx="140" cy="52" r="2" fill="#fff"/><circle cx="154" cy="52" r="2" fill="#fff"/></g>
+      <text class="badge" x="152" y="80" text-anchor="middle" font-size="24" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text>
+    </g>
+    <g class="ci" data-n="2">
+      <rect x="270" y="30" width="4" height="60" fill="#7a5c3e"/>
+      <g class="wave" style="animation-delay:.5s"><rect x="274" y="32" width="44" height="26" rx="2" fill="#1f8a4c"/><circle cx="296" cy="45" r="8" fill="#F2B234"/></g>
+      <text class="badge" x="296" y="80" text-anchor="middle" font-size="24" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text>
+    </g>
+    <g class="bob"><circle cx="200" cy="128" r="8" fill="#7a4a2e"/><rect x="194" y="135" width="12" height="16" rx="5" fill="#3a7bd5"/><line x1="192" y1="139" x2="184" y2="131" stroke="#7a4a2e" stroke-width="3.5" stroke-linecap="round"/><line x1="208" y1="139" x2="216" y2="131" stroke="#7a4a2e" stroke-width="3.5" stroke-linecap="round"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">TWO</span>
+    <p class="verse">Two bright flags on Amir's door —<br>one from here, and one from before.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 5 : THREE ============ -->
+<section class="page" data-count="3" data-prompt="How do you say hello at your house?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE9CE"/>
+    <rect y="168" width="400" height="52" fill="#A9C892"/>
+    <g><rect x="20" y="140" width="360" height="6" fill="#8a6a4a"/><rect x="40" y="128" width="5" height="18" fill="#8a6a4a"/><rect x="120" y="128" width="5" height="18" fill="#8a6a4a"/><rect x="200" y="128" width="5" height="18" fill="#8a6a4a"/><rect x="280" y="128" width="5" height="18" fill="#8a6a4a"/><rect x="355" y="128" width="5" height="18" fill="#8a6a4a"/></g>
+    <g class="bob"><circle cx="80" cy="122" r="11" fill="#6d4426"/><path d="M70 116 Q80 106 90 116" fill="#111"/><rect x="72" y="132" width="16" height="14" rx="6" fill="#c2543f"/></g>
+    <g class="bob" style="animation-delay:.4s"><circle cx="200" cy="122" r="11" fill="#c98d63"/><path d="M190 118 Q200 106 210 116" fill="#4a3220"/><rect x="192" y="132" width="16" height="14" rx="6" fill="#3d7a55"/></g>
+    <g class="bob" style="animation-delay:.8s"><circle cx="320" cy="122" r="11" fill="#e8b48c"/><path d="M310 116 Q320 107 330 116" fill="#8a5a2b"/><rect x="312" y="132" width="16" height="14" rx="6" fill="#4a6da8"/></g>
+    <g class="ci" data-n="1"><rect x="42" y="58" width="86" height="34" rx="12" fill="#fff" stroke="#6B8F5E" stroke-width="3"/><path d="M76 92 l6 12 l6 -12" fill="#fff" stroke="#6B8F5E" stroke-width="3"/><text x="85" y="81" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="15" fill="#3A2E2A">Ayubowan!</text><text class="badge" x="85" y="50" text-anchor="middle" font-size="22" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text></g>
+    <g class="ci" data-n="2"><rect x="166" y="52" width="68" height="34" rx="12" fill="#fff" stroke="#C96F4A" stroke-width="3"/><path d="M194 86 l6 12 l6 -12" fill="#fff" stroke="#C96F4A" stroke-width="3"/><text x="200" y="75" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="15" fill="#3A2E2A">Ciao!</text><text class="badge" x="200" y="44" text-anchor="middle" font-size="22" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text></g>
+    <g class="ci" data-n="3"><rect x="282" y="58" width="76" height="34" rx="12" fill="#fff" stroke="#F2B234" stroke-width="3"/><path d="M314 92 l6 12 l6 -12" fill="#fff" stroke="#F2B234" stroke-width="3"/><text x="320" y="81" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="15" fill="#3A2E2A">G'day!</text><text class="badge" x="320" y="50" text-anchor="middle" font-size="22" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">3</text></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">THREE</span>
+    <p class="verse">Three ways to say hello each day:<br>"Ayubowan!" "Ciao!" and "G'day!"
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 6 : FOUR ============ -->
+<section class="page" data-count="4" data-prompt="Which bread would you like to taste? What bread do you eat at home?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FBE0B8"/>
+    <rect x="40" y="30" width="320" height="170" rx="8" fill="#C96F4A"/>
+    <rect x="60" y="70" width="280" height="110" rx="6" fill="#FFF6E4" stroke="#8F4A33" stroke-width="4"/>
+    <rect x="60" y="126" width="280" height="6" fill="#d8b98c"/>
+    <text x="200" y="58" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="22" fill="#FFF3DC">THE CORNER BAKERY</text>
+    <g class="ci" data-n="1"><ellipse cx="105" cy="108" rx="30" ry="16" fill="#E8B36A"/><path d="M82 104 q23 -12 46 0" stroke="#c98d3f" stroke-width="2.5" fill="none"/><text x="105" y="152" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="12" fill="#6b4a2b">naan</text><text class="badge" x="105" y="86" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text></g>
+    <g class="ci" data-n="2"><circle cx="170" cy="108" r="17" fill="#caa066"/><path d="M158 102 q12 -8 24 0" stroke="#9c7440" stroke-width="2.5" fill="none"/><text x="170" y="152" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="12" fill="#6b4a2b">damper</text><text class="badge" x="170" y="82" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text></g>
+    <g class="ci" data-n="3"><rect x="212" y="98" width="60" height="16" rx="8" fill="#e0a95c" transform="rotate(-8 242 106)"/><path d="M222 100 l6 8 M236 97 l6 8 M250 94 l6 8" stroke="#a87838" stroke-width="2"/><text x="242" y="152" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="12" fill="#6b4a2b">baguette</text><text class="badge" x="242" y="82" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">3</text></g>
+    <g class="ci" data-n="4"><circle cx="312" cy="108" r="16" fill="#f0cf92"/><circle cx="312" cy="108" r="9" fill="none" stroke="#c9a45c" stroke-width="2" stroke-dasharray="3 3"/><text x="312" y="152" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="12" fill="#6b4a2b">bing</text><text class="badge" x="312" y="82" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">4</text></g>
+    <g class="bob"><circle cx="200" cy="176" r="0"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">FOUR</span>
+    <p class="verse">Four kinds of bread at the corner shop —<br>naan and damper, baguette, bing — don't stop!
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 7 : FIVE ============ -->
+<section class="page" data-count="5" data-prompt="Count the friends on your fingers. What games do you play with your friends?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE9CE"/>
+    <circle cx="60" cy="40" r="18" fill="#F2B234" class="twinkle"/>
+    <rect y="150" width="400" height="70" fill="#8fb87e"/>
+    <path d="M300 150 v-56 M282 150 v-40 M318 150 v-40" stroke="#a0522d" stroke-width="7" stroke-linecap="round"/>
+    <rect x="272" y="86" width="56" height="10" rx="5" fill="#E2574C"/>
+    <path d="M40 150 q20 -60 60 -60 q40 0 60 60" fill="none" stroke="#4a6da8" stroke-width="8" stroke-linecap="round"/>
+    <g class="ci bob" data-n="1"><circle cx="70" cy="168" r="10" fill="#6d4426"/><rect x="63" y="177" width="14" height="18" rx="6" fill="#E2574C"/><text class="badge" x="70" y="150" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text></g>
+    <g class="ci bob" data-n="2" style="animation-delay:.3s"><circle cx="135" cy="168" r="10" fill="#e8b48c"/><rect x="128" y="177" width="14" height="18" rx="6" fill="#3d7a55"/><text class="badge" x="135" y="150" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text></g>
+    <g class="ci bob" data-n="3" style="animation-delay:.6s"><circle cx="200" cy="168" r="10" fill="#8a5a3b"/><rect x="193" y="177" width="14" height="18" rx="6" fill="#F2B234"/><text class="badge" x="200" y="150" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">3</text></g>
+    <g class="ci bob" data-n="4" style="animation-delay:.9s"><circle cx="265" cy="168" r="10" fill="#c98d63"/><rect x="258" y="177" width="14" height="18" rx="6" fill="#4a6da8"/><text class="badge" x="265" y="150" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">4</text></g>
+    <g class="ci bob" data-n="5" style="animation-delay:1.2s"><circle cx="330" cy="168" r="10" fill="#f0c8a0"/><rect x="323" y="177" width="14" height="18" rx="6" fill="#7B5EA7"/><text class="badge" x="330" y="150" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">5</text></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">FIVE</span>
+    <p class="verse">Five friends playing in the park —<br>we play together until it's dark.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 8 : SIX ============ -->
+<section class="page" data-count="6" data-prompt="Which letterbox is first? Which is last? Who sends letters to your house?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE3C2"/>
+    <rect y="170" width="400" height="50" fill="#A9C892"/>
+    <ellipse cx="330" cy="42" rx="30" ry="11" fill="#fff" opacity=".85" class="floaty"/>
+    <g class="ci" data-n="1"><rect x="30" y="120" width="6" height="52" fill="#7a5c3e"/><rect x="16" y="96" width="34" height="26" rx="6" fill="#E2574C"/><rect x="22" y="104" width="14" height="9" rx="2" fill="#fff"/><text class="badge" x="33" y="88" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text></g>
+    <g class="ci" data-n="2"><rect x="90" y="116" width="6" height="56" fill="#7a5c3e"/><rect x="76" y="92" width="34" height="26" rx="13" fill="#4a6da8"/><text class="badge" x="93" y="84" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text></g>
+    <g class="ci" data-n="3"><rect x="150" y="122" width="6" height="50" fill="#7a5c3e"/><rect x="136" y="98" width="34" height="26" rx="4" fill="#F2B234"/><circle cx="153" cy="111" r="5" fill="#fff"/><text class="badge" x="153" y="90" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">3</text></g>
+    <g class="ci" data-n="4"><rect x="210" y="118" width="6" height="54" fill="#7a5c3e"/><rect x="196" y="94" width="34" height="26" rx="6" fill="#6B8F5E"/><rect x="203" y="102" width="20" height="4" fill="#fff"/><rect x="203" y="109" width="20" height="4" fill="#fff"/><text class="badge" x="213" y="86" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">4</text></g>
+    <g class="ci" data-n="5"><rect x="270" y="120" width="6" height="52" fill="#7a5c3e"/><g transform="rotate(-6 287 107)"><rect x="256" y="96" width="34" height="26" rx="6" fill="#7B5EA7"/></g><text class="badge" x="273" y="86" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">5</text></g>
+    <g class="ci" data-n="6"><rect x="330" y="116" width="6" height="56" fill="#7a5c3e"/><rect x="316" y="92" width="34" height="26" rx="6" fill="#C96F4A"/><path d="M322 100 l11 8 l11 -8" stroke="#fff" stroke-width="2.5" fill="none"/><text class="badge" x="333" y="84" text-anchor="middle" font-size="20" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">6</text></g>
+    <g class="floaty"><rect x="180" y="34" width="26" height="17" rx="2" fill="#fff" stroke="#c9b490" stroke-width="2"/><path d="M180 36 l13 9 l13 -9" stroke="#c9b490" stroke-width="2" fill="none"/><rect x="199" y="36" width="6" height="6" fill="#E2574C"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">SIX</span>
+    <p class="verse">Six letterboxes all in a row,<br>with letters from places near and far to show.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 9 : SEVEN ============ -->
+<section class="page" data-count="7" data-prompt="Climb the steps with me — count each one out loud! What's your favourite story?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFE9CE"/>
+    <rect y="186" width="400" height="34" fill="#A9C892"/>
+    <rect x="200" y="34" width="170" height="152" rx="6" fill="#C96F4A"/>
+    <polygon points="190,38 285,4 380,38" fill="#8F4A33"/>
+    <rect x="240" y="64" width="90" height="24" rx="4" fill="#FFF3DC"/>
+    <text x="285" y="81" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="13" fill="#8F4A33">STREET LIBRARY</text>
+    <rect x="262" y="104" width="46" height="82" rx="3" fill="#5b3b2a"/><circle cx="300" cy="146" r="3" fill="#F2B234"/>
+    <g>
+      <g class="ci" data-n="1"><rect x="30" y="172" width="180" height="14" fill="#d9c9a8" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="52" y="168" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text></g>
+      <g class="ci" data-n="2"><rect x="55" y="152" width="155" height="14" fill="#e3d4b4" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="76" y="148" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text></g>
+      <g class="ci" data-n="3"><rect x="80" y="132" width="130" height="14" fill="#d9c9a8" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="100" y="128" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">3</text></g>
+      <g class="ci" data-n="4"><rect x="105" y="112" width="105" height="14" fill="#e3d4b4" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="124" y="108" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">4</text></g>
+      <g class="ci" data-n="5"><rect x="130" y="92" width="80" height="14" fill="#d9c9a8" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="148" y="88" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">5</text></g>
+      <g class="ci" data-n="6"><rect x="155" y="72" width="55" height="14" fill="#e3d4b4" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="172" y="68" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">6</text></g>
+      <g class="ci" data-n="7"><rect x="180" y="52" width="30" height="14" fill="#d9c9a8" stroke="#bfa77f" stroke-width="2"/><text class="badge" x="195" y="48" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">7</text></g>
+    </g>
+    <g class="bob"><circle cx="46" cy="150" r="9" fill="#8a5a3b"/><rect x="40" y="158" width="12" height="14" rx="5" fill="#E2574C"/><rect x="52" y="160" width="10" height="8" rx="1" fill="#4a6da8"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">SEVEN</span>
+    <p class="verse">Seven steps up to the library door,<br>where stories from everywhere wait to soar.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 10 : EIGHT ============ -->
+<section class="page" data-count="8" data-prompt="What do you celebrate with your family? What food would you bring to a street party?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#7B5EA7"/>
+    <rect width="400" height="220" fill="url(#duskgrad)"/>
+    <defs><linearGradient id="duskgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#584387"/><stop offset="1" stop-color="#9d76b8"/></linearGradient></defs>
+    <rect y="176" width="400" height="44" fill="#4a3a68"/>
+    <rect x="10" y="120" width="70" height="56" fill="#3b2e54"/><polygon points="5,122 45,98 85,122" fill="#2c2240"/><rect x="34" y="140" width="16" height="14" fill="#F2B234" opacity=".9"/>
+    <rect x="320" y="124" width="70" height="52" fill="#3b2e54"/><polygon points="315,126 355,102 395,126" fill="#2c2240"/><rect x="344" y="142" width="16" height="14" fill="#F2B234" opacity=".9"/>
+    <path d="M45 100 Q200 150 355 104" stroke="#2c2240" stroke-width="3" fill="none"/>
+    <g class="ci" data-n="1"><g class="sway"><line x1="72" y1="108" x2="72" y2="122" stroke="#2c2240" stroke-width="2"/><ellipse cx="72" cy="134" rx="12" ry="15" fill="#E2574C"/><ellipse cx="72" cy="134" rx="6" ry="12" fill="#f2887f"/></g><text class="badge" x="72" y="164" text-anchor="middle" font-size="19" fill="#fff">1</text></g>
+    <g class="ci" data-n="2"><g class="sway" style="animation-delay:.3s"><line x1="112" y1="118" x2="112" y2="130" stroke="#2c2240" stroke-width="2"/><ellipse cx="112" cy="142" rx="12" ry="15" fill="#F2B234"/><ellipse cx="112" cy="142" rx="6" ry="12" fill="#f8d47e"/></g><text class="badge" x="112" y="172" text-anchor="middle" font-size="19" fill="#fff">2</text></g>
+    <g class="ci" data-n="3"><g class="sway" style="animation-delay:.6s"><line x1="152" y1="124" x2="152" y2="136" stroke="#2c2240" stroke-width="2"/><ellipse cx="152" cy="148" rx="12" ry="15" fill="#6B8F5E"/><ellipse cx="152" cy="148" rx="6" ry="12" fill="#9dc08b"/></g><text class="badge" x="152" y="178" text-anchor="middle" font-size="19" fill="#fff">3</text></g>
+    <g class="ci" data-n="4"><g class="sway" style="animation-delay:.9s"><line x1="192" y1="127" x2="192" y2="139" stroke="#2c2240" stroke-width="2"/><ellipse cx="192" cy="151" rx="12" ry="15" fill="#E2574C"/><ellipse cx="192" cy="151" rx="6" ry="12" fill="#f2887f"/></g><text class="badge" x="192" y="181" text-anchor="middle" font-size="19" fill="#fff">4</text></g>
+    <g class="ci" data-n="5"><g class="sway" style="animation-delay:1.2s"><line x1="232" y1="126" x2="232" y2="138" stroke="#2c2240" stroke-width="2"/><ellipse cx="232" cy="150" rx="12" ry="15" fill="#4a90d9"/><ellipse cx="232" cy="150" rx="6" ry="12" fill="#8ec1f0"/></g><text class="badge" x="232" y="180" text-anchor="middle" font-size="19" fill="#fff">5</text></g>
+    <g class="ci" data-n="6"><g class="sway" style="animation-delay:1.5s"><line x1="272" y1="121" x2="272" y2="133" stroke="#2c2240" stroke-width="2"/><ellipse cx="272" cy="145" rx="12" ry="15" fill="#F2B234"/><ellipse cx="272" cy="145" rx="6" ry="12" fill="#f8d47e"/></g><text class="badge" x="272" y="175" text-anchor="middle" font-size="19" fill="#fff">6</text></g>
+    <g class="ci" data-n="7"><g class="sway" style="animation-delay:1.8s"><line x1="312" y1="113" x2="312" y2="125" stroke="#2c2240" stroke-width="2"/><ellipse cx="312" cy="137" rx="12" ry="15" fill="#6B8F5E"/><ellipse cx="312" cy="137" rx="6" ry="12" fill="#9dc08b"/></g><text class="badge" x="312" y="167" text-anchor="middle" font-size="19" fill="#fff">7</text></g>
+    <g class="ci" data-n="8"><g class="sway" style="animation-delay:2.1s"><line x1="345" y1="106" x2="345" y2="118" stroke="#2c2240" stroke-width="2"/><ellipse cx="345" cy="130" rx="12" ry="15" fill="#E2574C"/><ellipse cx="345" cy="130" rx="6" ry="12" fill="#f2887f"/></g><text class="badge" x="345" y="160" text-anchor="middle" font-size="19" fill="#fff">8</text></g>
+    <g class="bob"><circle cx="180" cy="192" r="8" fill="#8a5a3b"/><rect x="174" y="199" width="12" height="14" rx="5" fill="#E2574C"/></g>
+    <g class="bob" style="animation-delay:.5s"><circle cx="220" cy="192" r="8" fill="#c98d63"/><rect x="214" y="199" width="12" height="14" rx="5" fill="#F2B234"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">EIGHT</span>
+    <p class="verse">Eight paper lanterns light the night —<br>our street festival glows so bright!
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 11 : NINE ============ -->
+<section class="page" data-count="9" data-prompt="Who is in the photos at your house? Ask Nana to tell you a story about one photo!">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#EAD9A0"/>
+    <rect x="0" y="190" width="400" height="30" fill="#a87848"/>
+    <g class="ci" data-n="1"><rect x="66" y="26" width="56" height="44" fill="#fff" stroke="#8F4A33" stroke-width="4"/><circle cx="94" cy="44" r="9" fill="#c98d63"/><rect x="84" y="53" width="20" height="12" rx="4" fill="#6B8F5E"/><text class="badge" x="94" y="22" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">1</text></g>
+    <g class="ci" data-n="2"><rect x="172" y="22" width="56" height="44" fill="#fff" stroke="#4a6da8" stroke-width="4"/><circle cx="192" cy="42" r="8" fill="#8a5a3b"/><circle cx="210" cy="42" r="8" fill="#e8b48c"/><text class="badge" x="200" y="18" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">2</text></g>
+    <g class="ci" data-n="3"><rect x="278" y="26" width="56" height="44" fill="#fff" stroke="#F2B234" stroke-width="4"/><circle cx="306" cy="42" r="8" fill="#6d4426"/><path d="M296 58 q10 8 20 0" stroke="#c98d3f" stroke-width="3" fill="none"/><text class="badge" x="306" y="22" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">3</text></g>
+    <g class="ci" data-n="4"><rect x="66" y="86" width="56" height="44" fill="#fff" stroke="#6B8F5E" stroke-width="4"/><circle cx="86" cy="104" r="7" fill="#e8b48c"/><circle cx="103" cy="104" r="7" fill="#8a5a3b"/><circle cx="94" cy="118" r="5" fill="#f0c8a0"/><text class="badge" x="94" y="82" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">4</text></g>
+    <g class="ci" data-n="5"><rect x="172" y="82" width="56" height="44" fill="#fff" stroke="#E2574C" stroke-width="4"/><path d="M186 116 l14 -22 l14 22 z" fill="#7B5EA7"/><circle cx="200" cy="92" r="5" fill="#F2B234"/><text class="badge" x="200" y="78" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">5</text></g>
+    <g class="ci" data-n="6"><rect x="278" y="86" width="56" height="44" fill="#fff" stroke="#7B5EA7" stroke-width="4"/><circle cx="306" cy="103" r="9" fill="#c98d63"/><path d="M298 96 q8 -10 16 0" fill="#fff"/><text class="badge" x="306" y="82" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">6</text></g>
+    <g class="ci" data-n="7"><rect x="66" y="146" width="56" height="44" fill="#fff" stroke="#4a6da8" stroke-width="4"/><rect x="80" y="158" width="28" height="20" rx="3" fill="#9BB7D4"/><polygon points="78,160 94,148 110,160" fill="#4E6E8E"/><text class="badge" x="94" y="142" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">7</text></g>
+    <g class="ci" data-n="8"><rect x="172" y="142" width="56" height="44" fill="#fff" stroke="#8F4A33" stroke-width="4"/><circle cx="190" cy="162" r="7" fill="#8a5a3b"/><circle cx="210" cy="162" r="7" fill="#6d4426"/><path d="M184 176 q16 8 32 0" stroke="#E2574C" stroke-width="3" fill="none"/><text class="badge" x="200" y="138" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">8</text></g>
+    <g class="ci" data-n="9"><rect x="278" y="146" width="56" height="44" fill="#fff" stroke="#6B8F5E" stroke-width="4"/><circle cx="306" cy="164" r="8" fill="#e8b48c"/><rect x="296" y="172" width="20" height="12" rx="4" fill="#E2574C"/><text class="badge" x="306" y="142" text-anchor="middle" font-size="18" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">9</text></g>
+    <g class="bob"><circle cx="30" cy="176" r="10" fill="#c9a081"/><path d="M20 170 Q30 158 40 170" fill="#e8e8e8"/><rect x="22" y="185" width="16" height="20" rx="6" fill="#7B5EA7"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">NINE</span>
+    <p class="verse">Nine old photos on Nana's wall —<br>babies and weddings, she remembers them all.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 12 : TEN ============ -->
+<section class="page" data-count="10" data-prompt="Can you find all ten stars? The same stars shine over every home in the world!">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#2C3357"/>
+    <circle cx="340" cy="42" r="20" fill="#f5f0dc"/><circle cx="332" cy="38" r="20" fill="#2C3357" opacity=".92"/>
+    <rect y="180" width="400" height="40" fill="#1d2340"/>
+    <rect x="150" y="126" width="100" height="54" fill="#3b3355"/><polygon points="142,128 200,96 258,128" fill="#2a2440"/><rect x="186" y="146" width="18" height="16" fill="#F2B234" opacity=".95"/>
+    <g class="ci" data-n="1"><path class="twinkle" d="M50 40 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="50" y="76" text-anchor="middle" font-size="18" fill="#fff">1</text></g>
+    <g class="ci" data-n="2"><path class="twinkle" style="animation-delay:.2s" d="M110 24 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="110" y="62" text-anchor="middle" font-size="18" fill="#fff">2</text></g>
+    <g class="ci" data-n="3"><path class="twinkle" style="animation-delay:.4s" d="M170 46 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="170" y="84" text-anchor="middle" font-size="18" fill="#fff">3</text></g>
+    <g class="ci" data-n="4"><path class="twinkle" style="animation-delay:.6s" d="M232 20 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="232" y="58" text-anchor="middle" font-size="18" fill="#fff">4</text></g>
+    <g class="ci" data-n="5"><path class="twinkle" style="animation-delay:.8s" d="M290 52 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="290" y="90" text-anchor="middle" font-size="18" fill="#fff">5</text></g>
+    <g class="ci" data-n="6"><path class="twinkle" style="animation-delay:1s" d="M30 96 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="30" y="132" text-anchor="middle" font-size="18" fill="#fff">6</text></g>
+    <g class="ci" data-n="7"><path class="twinkle" style="animation-delay:1.2s" d="M96 76 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="96" y="112" text-anchor="middle" font-size="18" fill="#fff">7</text></g>
+    <g class="ci" data-n="8"><path class="twinkle" style="animation-delay:1.4s" d="M300 104 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="300" y="140" text-anchor="middle" font-size="18" fill="#fff">8</text></g>
+    <g class="ci" data-n="9"><path class="twinkle" style="animation-delay:1.6s" d="M356 78 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="356" y="114" text-anchor="middle" font-size="18" fill="#fff">9</text></g>
+    <g class="ci" data-n="10"><path class="twinkle" style="animation-delay:1.8s" d="M62 148 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1 z" fill="#F8E9A0"/><text class="badge" x="62" y="184" text-anchor="middle" font-size="18" fill="#fff">10</text></g>
+    <g class="bob"><circle cx="200" cy="192" r="7" fill="#8a5a3b"/><rect x="195" y="198" width="10" height="12" rx="4" fill="#E2574C"/><circle cx="216" cy="194" r="6" fill="#c98d63"/><rect x="212" y="199" width="9" height="11" rx="4" fill="#F2B234"/><circle cx="185" cy="194" r="6" fill="#c9a081"/><rect x="181" y="199" width="9" height="11" rx="4" fill="#7B5EA7"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <span class="numword">TEN</span>
+    <p class="verse">Ten shining stars above my home —<br>the same stars shine wherever we roam.
+    <span class="refrain">This is my street, where I belong!</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 13 : COUNT BACK ============ -->
+<section class="page" data-count="10" data-prompt="Let's count backwards together — start at 10! Which one was your favourite?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFF3DC"/>
+    <text x="200" y="34" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="19" fill="#C96F4A">Can you count backwards? Tap 10 to 1!</text>
+    <g class="ci" data-n="1"><circle cx="60" cy="80" r="26" fill="#2C3357"/><path d="M60 66 l3 7 8 1 -6 5 2 8 -7 -4 -7 4 2 -8 -6 -5 8 -1 z" fill="#F8E9A0"/><text x="60" y="122" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">10</text><text class="badge" x="60" y="48" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="2"><circle cx="130" cy="80" r="26" fill="#EAD9A0"/><rect x="120" y="70" width="20" height="16" fill="#fff" stroke="#8F4A33" stroke-width="2.5"/><circle cx="130" cy="77" r="4" fill="#c98d63"/><text x="130" y="122" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">9</text><text class="badge" x="130" y="48" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="3"><circle cx="200" cy="80" r="26" fill="#7B5EA7"/><ellipse cx="200" cy="80" rx="9" ry="12" fill="#E2574C"/><ellipse cx="200" cy="80" rx="4" ry="9" fill="#f2887f"/><text x="200" y="122" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">8</text><text class="badge" x="200" y="48" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="4"><circle cx="270" cy="80" r="26" fill="#d9c9a8"/><rect x="256" y="84" width="28" height="6" fill="#bfa77f"/><rect x="262" y="74" width="22" height="6" fill="#bfa77f"/><rect x="268" y="64" width="16" height="6" fill="#bfa77f"/><text x="270" y="122" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">7</text><text class="badge" x="270" y="48" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="5"><circle cx="340" cy="80" r="26" fill="#A9C892"/><rect x="330" y="70" width="20" height="14" rx="3" fill="#E2574C"/><rect x="335" y="74" width="9" height="6" rx="1" fill="#fff"/><text x="340" y="122" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">6</text><text class="badge" x="340" y="48" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="6"><circle cx="60" cy="164" r="26" fill="#8fb87e"/><circle cx="52" cy="160" r="6" fill="#6d4426"/><circle cx="68" cy="160" r="6" fill="#e8b48c"/><circle cx="60" cy="172" r="6" fill="#8a5a3b"/><text x="60" y="206" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">5</text><text class="badge" x="60" y="132" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="7"><circle cx="130" cy="164" r="26" fill="#FBE0B8"/><ellipse cx="130" cy="162" rx="14" ry="8" fill="#E8B36A"/><circle cx="130" cy="174" r="5" fill="#caa066"/><text x="130" y="206" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">4</text><text class="badge" x="130" y="132" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="8"><circle cx="200" cy="164" r="26" fill="#fff" stroke="#6B8F5E" stroke-width="3"/><text x="200" y="170" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="12" fill="#3A2E2A">G'day!</text><text x="200" y="206" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">3</text><text class="badge" x="200" y="132" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="9"><circle cx="270" cy="164" r="26" fill="#9BB7D4"/><g class="wave"><rect x="258" y="152" width="24" height="15" rx="2" fill="#26418f"/><circle cx="276" cy="157" r="2.5" fill="#fff"/></g><text x="270" y="206" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">2</text><text class="badge" x="270" y="132" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+    <g class="ci" data-n="10"><circle cx="340" cy="164" r="26" fill="#c8e0b8"/><ellipse cx="340" cy="156" rx="16" ry="9" fill="#6B8F5E"/><rect x="337" y="162" width="6" height="16" fill="#9a7050"/><text x="340" y="206" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="17" fill="#3A2E2A">1</text><text class="badge" x="340" y="132" text-anchor="middle" font-size="17" fill="#fff" stroke="#E2574C" stroke-width="1" paint-order="stroke">✓</text></g>
+  </svg>
+  </div>
+  <div class="band">
+    <p class="verse">Ten stars, nine photos, eight lanterns bright...<br>can you remember them all tonight?</p>
+  </div>
+</section>
+
+<!-- ============ PAGE 14 : YOUR TURN ============ -->
+<section class="page" data-count="0" data-prompt="Draw in the air with your finger! What would we count on YOUR street?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="220" fill="#FFF8EC"/>
+    <rect y="164" width="400" height="56" fill="#e8e0c8"/>
+    <g stroke="#c9b490" stroke-width="3" stroke-dasharray="8 7" fill="none">
+      <rect x="40" y="110" width="80" height="54" rx="4"/><polygon points="34,112 80,84 126,112"/>
+      <rect x="170" y="104" width="90" height="60" rx="4"/><polygon points="164,106 215,76 266,106"/>
+      <rect x="300" y="114" width="70" height="50" rx="4"/><polygon points="294,116 335,90 376,116"/>
+      <circle cx="145" cy="140" r="16"/>
+      <circle cx="285" cy="60" r="18"/>
+    </g>
+    <text x="200" y="46" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="24" fill="#C96F4A">Your street goes here!</text>
+    <g class="bob"><circle cx="200" cy="186" r="10" fill="#8a5a3b"/><rect x="193" y="195" width="14" height="18" rx="6" fill="#E2574C"/><line x1="209" y1="200" x2="222" y2="190" stroke="#8a5a3b" stroke-width="4" stroke-linecap="round"/><rect x="220" y="182" width="5" height="14" rx="2" fill="#F2B234" transform="rotate(30 222 189)"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <p class="verse">Now tell me about YOUR special street.<br>What would we count? Who would we meet?</p>
+  </div>
+</section>
+
+<!-- ============ PAGE 15 : BELONGING ============ -->
+<section class="page" data-count="0" data-prompt="Everyone belongs somewhere. Who makes YOUR place feel like home?">
+  <div class="scene">
+  <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2B234"/><stop offset=".6" stop-color="#f5c98a"/><stop offset="1" stop-color="#FFE3C2"/></linearGradient></defs>
+    <rect width="400" height="220" fill="url(#sunset)"/>
+    <circle cx="200" cy="88" r="30" fill="#fff" opacity=".55" class="twinkle"/>
+    <circle cx="200" cy="88" r="22" fill="#FFDE8A"/>
+    <rect y="150" width="400" height="70" fill="#A9C892"/>
+    <rect x="14" y="112" width="64" height="42" fill="#C96F4A"/><polygon points="8,114 46,90 84,114" fill="#8F4A33"/>
+    <rect x="100" y="106" width="70" height="48" fill="#EAD9A0"/><polygon points="94,108 135,82 176,108" fill="#6B8F5E"/>
+    <rect x="230" y="108" width="70" height="46" fill="#9BB7D4"/><polygon points="224,110 265,84 306,110" fill="#4E6E8E"/>
+    <rect x="322" y="112" width="64" height="42" fill="#d9a0c0"/><polygon points="316,114 354,90 392,114" fill="#a05e84"/>
+    <ellipse cx="205" cy="132" rx="10" ry="20" fill="#6B8F5E"/><rect x="202" y="140" width="6" height="16" fill="#9a7050"/>
+    <g class="bob"><circle cx="70" cy="172" r="9" fill="#6d4426"/><rect x="64" y="180" width="12" height="16" rx="5" fill="#c2543f"/><line x1="80" y1="184" x2="88" y2="174" stroke="#6d4426" stroke-width="3.5" stroke-linecap="round"/></g>
+    <g class="bob" style="animation-delay:.2s"><circle cx="130" cy="174" r="9" fill="#e8b48c"/><rect x="124" y="182" width="12" height="16" rx="5" fill="#4a6da8"/><line x1="120" y1="186" x2="112" y2="176" stroke="#e8b48c" stroke-width="3.5" stroke-linecap="round"/></g>
+    <g class="bob" style="animation-delay:.4s"><circle cx="200" cy="176" r="10" fill="#8a5a3b"/><rect x="193" y="185" width="14" height="18" rx="6" fill="#E2574C"/><line x1="188" y1="190" x2="178" y2="180" stroke="#8a5a3b" stroke-width="4" stroke-linecap="round"/><line x1="212" y1="190" x2="222" y2="180" stroke="#8a5a3b" stroke-width="4" stroke-linecap="round"/></g>
+    <g class="bob" style="animation-delay:.6s"><circle cx="270" cy="174" r="9" fill="#c98d63"/><rect x="264" y="182" width="12" height="16" rx="5" fill="#3d7a55"/><line x1="280" y1="186" x2="288" y2="176" stroke="#c98d63" stroke-width="3.5" stroke-linecap="round"/></g>
+    <g class="bob" style="animation-delay:.8s"><circle cx="335" cy="172" r="9" fill="#c9a081"/><path d="M326 166 Q335 156 344 166" fill="#e8e8e8"/><rect x="329" y="180" width="12" height="16" rx="5" fill="#7B5EA7"/><line x1="325" y1="184" x2="317" y2="175" stroke="#c9a081" stroke-width="3.5" stroke-linecap="round"/></g>
+  </svg>
+  </div>
+  <div class="band">
+    <p class="verse">Big or small, from near or far —<br>a street is home, wherever you are.<br>
+    <span style="color:var(--accent)">Every street, every song... we ALL have a place where we belong.</span></p>
+  </div>
+</section>
+
+<!-- ============ PAGE 16 : BACK COVER ============ -->
+<section class="page" data-count="0">
+  <div class="centerpage" style="background:linear-gradient(180deg,#FFF3DC,#FFE3C2)">
+    <div class="grown">
+      <h3 style="text-align:center;font-size:1.5rem">The End — thanks for counting with me! ⭐</h3>
+      <h3>About this book</h3>
+      <p><em>My Street Counts</em> invites children aged 3–5 to count from 1 to 10 while discovering that their neighbourhood is made of many heritages, languages and stories — and that everyone belongs.</p>
+      <h3>For grown-ups: reading together</h3>
+      <ul>
+        <li>Pause at every number and count aloud, pointing to each item (tap them — they answer back!).</li>
+        <li>Ask "what" and "why" questions: <em>Why does Amir fly two flags? Who is in Nana's photos?</em></li>
+        <li>Connect each page to your child's own street, family and language.</li>
+        <li>Try counting backwards from 10 on the second read.</li>
+      </ul>
+      <p style="margin-top:14px;text-align:center;font-size:.9rem;color:#8a7a64">Written and illustrated by <strong>Dehemi Rathnayake</strong> · ETCH304 Assessment 2 · Inspired by <em>I'm Australian Too</em>, <em>My Place</em> and <em>Handa's Surprise</em></p>
+    </div>
+  </div>
+</section>
+
+<button class="nav" id="prev" aria-label="Previous page">‹</button>
+<button class="nav" id="next" aria-label="Next page">›</button>
+<div class="dots" id="dots"></div>
+<div class="pageno" id="pageno"></div>
+</div>
+
+<script>
+const pages=[...document.querySelectorAll('.page')];
+const dotsBox=document.getElementById('dots');
+const pageno=document.getElementById('pageno');
+let cur=0;
+
+pages.forEach((p,i)=>{
+  const d=document.createElement('div');d.className='dot';d.onclick=()=>go(i);dotsBox.appendChild(d);
+  const total=+p.dataset.count;
+  // counter chip
+  if(total>0){
+    const c=document.createElement('div');c.className='counter';
+    c.dataset.found=0;c.dataset.total=total;
+    c.textContent=`Tap to count! 0 / ${total}`;
+    p.querySelector('.scene').appendChild(c);
+  }
+  // prompt chip
+  if(p.dataset.prompt){
+    const chip=document.createElement('button');chip.className='prompt-chip';chip.textContent='💬 Ask me!';
+    const bub=document.createElement('div');bub.className='prompt-bubble';bub.textContent=p.dataset.prompt;
+    chip.onclick=()=>bub.classList.toggle('show');
+    const host=p.querySelector('.scene')||p.querySelector('.centerpage');
+    host.appendChild(chip);host.appendChild(bub);
+  }
+  // count items
+  p.querySelectorAll('.ci').forEach(item=>{
+    item.addEventListener('click',()=>{
+      const c=p.querySelector('.counter');
+      if(!c){ // decorative tappables (e.g. cover numbers): bounce + sparkle, re-tappable
+        item.classList.remove('bounce');void item.getBoundingClientRect();item.classList.add('bounce');
+        celebrate(p);return;
+      }
+      if(item.classList.contains('found'))return;
+      item.classList.add('found','bounce');
+      const b=item.querySelector('.badge');if(b)b.classList.add('show');
+      const f=+c.dataset.found+1;c.dataset.found=f;
+      const t=+c.dataset.total;
+      if(f<t){c.textContent=`Great! ${f} / ${t}`;}
+      else{c.textContent=`🎉 You found all ${t}!`;c.classList.add('done');celebrate(p);}
+      c.style.transform='scale(1.15)';setTimeout(()=>c.style.transform='',180);
+    });
+  });
+});
+
+function celebrate(p){
+  const host=p.querySelector('.scene')||p.querySelector('.centerpage');
+  if(!host)return;
+  const emojis=['⭐','✨','🌟','💛'];
+  for(let i=0;i<8;i++){
+    const s=document.createElement('div');s.className='spark';s.textContent=emojis[i%4];
+    s.style.left=(10+Math.random()*80)+'%';s.style.top=(30+Math.random()*50)+'%';
+    s.style.animationDelay=(Math.random()*0.4)+'s';
+    host.appendChild(s);setTimeout(()=>s.remove(),1600);
+  }
+}
+
+function go(i){
+  cur=Math.max(0,Math.min(pages.length-1,i));
+  pages.forEach((p,j)=>p.classList.toggle('active',j===cur));
+  [...dotsBox.children].forEach((d,j)=>d.classList.toggle('on',j===cur));
+  document.getElementById('prev').disabled=cur===0;
+  document.getElementById('next').disabled=cur===pages.length-1;
+  pageno.textContent=`Page ${cur+1} of ${pages.length}`;
+}
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('next').onclick=()=>go(cur+1);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight')go(cur+1);
+  if(e.key==='ArrowLeft')go(cur-1);
+});
+// simple swipe
+let sx=null;
+document.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+document.addEventListener('touchend',e=>{
+  if(sx===null)return;
+  const dx=e.changedTouches[0].clientX-sx;
+  if(Math.abs(dx)>60) go(cur+(dx<0?1:-1));
+  sx=null;
+},{passive:true});
+go(0);
+</script>
+</body>
+</html>
